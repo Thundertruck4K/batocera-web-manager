@@ -221,7 +221,7 @@ El proyecto se trabaja en **un solo repositorio**:
 
 ## Key notes
 
-- **Tests**: 991 con `pytest` en `tests/` (backend stdlib + helpers de UI extraídos por regex). No hay linting ni typechecking
+- **Tests**: 1020 con `pytest` en `tests/` (backend stdlib + helpers de UI extraídos por regex). No hay linting ni typechecking
 - UI is in Spanish (HTML `lang="es"`), variable names mix English and Spanish
 - **Design system "mono"**: dos capas conviven.
   - *Clásica* (`templates/index.html`): tokens `--mono-*` y piezas (`.mono-stage`, `.mono-pill`,
@@ -237,6 +237,14 @@ El proyecto se trabaja en **un solo repositorio**:
   tipo `Tone`). **Sin `tone` el gráfico se queda monocromo**: así el resto de la SPA no cambia de
   aspecto. En tema claro se usan las variantes `-600` y en oscuro las `-400`. La escala
   `--chart-1..4` sigue siendo la de las rejillas, los ejes y el texto.
+- **Motor de detección de GPU** (`tools/gpu_detect.py`): script **standalone** (stdlib puro, sin
+  dependencias) que el `install.sh` deja en `/userdata/system/configs/` y que se ejecuta en cada
+  arranque, antes de que arranque X. Elige la GPU que pone la pantalla (dedicada con cable >
+  integrada > pantalla virtual), saca la resolución del EDID, deja activo sólo el driver que toca y
+  aplica el parche de la familia (NVIDIA: quita PRIME y `nvidiapatch` si no hay NVIDIA; AMD:
+  `amdgpu.dc=0` **sólo** en DCE 1.x/2.x, nunca en DCE 11). Tests en `tests/test_gpu_detect.py`.
+  **No pongas `amdgpu.dc=0` a ciegas**: en DCE 11 (Kaveri/Carrizo) deja la consola sin pantalla.
+  El motor es idempotente: los cambios en los ficheros de X son renombrados y se pueden deshacer.
 - Scraper sources: ScreenScraper.fr (default, needs SS user/pass), TheGamesDB (needs API key), IGDB (needs Twitch Client ID + Secret)
 - **Source chain**: ScreenScraper is always tried first; if it has no data, TheGamesDB and IGDB are
   the fallback. The chain lives in the backend (`scrape_search_cascade`), so the ROM modal and the

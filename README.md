@@ -22,7 +22,7 @@ ROMs, BIOS, temas, carátulas y scraping — sin tocar la línea de comandos.
 [![Backend sin dependencias](https://img.shields.io/badge/backend-sin%20dependencias-16a34a)]()
 [![React](https://img.shields.io/badge/React-19-61dafb?style=flat&logo=react&logoColor=black)](frontend)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-38bdf8?style=flat&logo=tailwindcss&logoColor=white)](frontend)
-[![Tests](https://img.shields.io/badge/tests-991%20OK-success)](tests)
+[![Tests](https://img.shields.io/badge/tests-1020%20OK-success)](tests)
 [![Estrellas](https://img.shields.io/github/stars/Thundertruck4K/batocera-web-manager?label=estrellas&color=yellow)](https://github.com/Thundertruck4K/batocera-web-manager/stargazers)
 [![Forks](https://img.shields.io/github/forks/Thundertruck4K/batocera-web-manager?label=forks)](https://github.com/Thundertruck4K/batocera-web-manager/forks)
 [![Incidencias](https://img.shields.io/github/issues/Thundertruck4K/batocera-web-manager?label=incidencias)](https://github.com/Thundertruck4K/batocera-web-manager/issues)
@@ -49,6 +49,7 @@ ROMs, BIOS, temas, carátulas y scraping — sin tocar la línea de comandos.
 | [Requisitos](#-requisitos-y-compatibilidad) | [Seguridad](#-seguridad) | [Preguntas frecuentes](#-preguntas-frecuentes) |
 | [Roadmap](#-roadmap) | [Contribuir](#-contribuir) | [Apoyar el proyecto](#-apoyar-el-proyecto) |
 | [Herramientas de ROMs](#-herramientas-de-roms) | [Licencia](#-licencia) | |
+| [Pantalla y GPU](#-pantalla-y-gpu) | | |
 
 ---
 
@@ -535,6 +536,45 @@ el arranque automático con un clic.
 
 ---
 
+## 🖥️ Pantalla y GPU
+
+Cada equipo tiene una historia distinta con las tarjetas gráficas, y una configuración escrita a mano
+para un solo tipo de hardware rompe en los demás. El instalador deja un **motor de detección de GPU**
+en `/userdata/system/configs/gpu_detect.py` que se ejecuta en cada arranque, antes de que arranque el
+servidor X, y decide lo siguiente con el hardware real de la máquina:
+
+| Situación | Qué hace |
+|---|---|
+| **Dedicada con salida conectada** (HDMI/DP en la NVIDIA o en la Radeon dGPU) | La pantalla la lleva la **dedicada** |
+| **Dedicada sin cable, integrada con panel** | La pantalla la lleva la **integrada** (la dedicada se queda para cálculo) |
+| **Ninguna salida conectada** | Pantalla virtual (`AllowEmptyInitialConfiguration`), para poder entrar por VNC |
+| **Sólo una GPU** | Se usa esa, sin tocar nada más |
+
+Además:
+
+- **Resolución correcta**: la saca del **EDID** de la salida conectada y la deja como modo preferido,
+  en vez de forzar la de otro equipo.
+- **Drivers**: deja activo sólo el driver que toca (AMD, Intel o NVIDIA) y desactiva los demás. Los
+  cambios son un renombrado, así que se pueden deshacer.
+- **NVIDIA**: si no hay GPU NVIDIA, quita las variables de PRIME de `batocera.conf`
+  (`__GLX_VENDOR_LIBRARY_NAME=nvidia` y compañía), que si no dejan a EmulationStation sin GLX, y
+  desactiva el servicio `nvidiapatch`.
+- **AMD**: en las GPU antiguas (DCE 1.x/2.x) aplica `amdgpu.dc=0`, que evita el cuelgue en bucle al
+  arrancar el escritorio. En las DCE 11 (Kaveri, Carrizo, Stoney Ridge) **no** se aplica: ahí no
+  existe el motor de display antiguo y `dc=0` dejaría la consola sin pantalla.
+
+Para ver qué ha detectado en tu equipo:
+
+```bash
+python3 /userdata/system/configs/gpu_detect.py --report
+cat /userdata/system/logs/gpu-detect.log
+```
+
+El motor es un script aparte, con **Python puro** (sin dependencias) y con sus propios tests
+(`tests/test_gpu_detect.py`).
+
+---
+
 ## 📖 Uso
 
 Una vez instalado, abre en el navegador:
@@ -967,12 +1007,12 @@ un juego de la biblioteca con su carátula y sus metadatos.
 
 ## 🧪 Tests
 
-La lógica del backend y los ayudantes de la interfaz están cubiertos con **991 tests** de `pytest`
+La lógica del backend y los ayudantes de la interfaz están cubiertos con **1020 tests** de `pytest`
 (que no requiere dependencias del proyecto, sólo el propio pytest):
 
 ```bash
 python -m pytest
-# 991 passed in ~60s
+# 1020 passed in ~60s
 ```
 
 ---
@@ -1008,7 +1048,9 @@ batocera_web/
 │   └── __main__.py            # CLI: `python3 -m romtools dats --install` y `utilidades --install`
 ├── batocera_systems.json     # catálogo de referencia de sistemas de Batocera
 ├── install.sh                # instalador (bash: utilidades, ficheros y arranque automático)
-├── tests/                    # 991 tests con pytest
+├── tools/
+│   └── gpu_detect.py         # motor de detección de GPU: deja la config de X de cada equipo
+├── tests/                    # 1020 tests con pytest
 ├── docs/
 │   ├── media/banner.png      # banner del proyecto (cabecera del README)
 │   ├── media/logo.png        # logo del proyecto
@@ -1081,7 +1123,7 @@ BATOCERA_BACKEND=http://127.0.0.1:5001 npm run dev
 # Backend en desarrollo
 python app.py --port 5001
 
-# Tests del backend (991)
+# Tests del backend (1020)
 python -m pytest
 
 # Frontend

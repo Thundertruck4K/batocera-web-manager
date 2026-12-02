@@ -209,6 +209,31 @@ App funcional con ~1700 líneas de backend, ~2870 de frontend. Instalación por 
 | SO | Batocera 43acu.1 |
 | IP | 192.168.1.88 |
 
+### Segundo equipo: HP 1000 (portátil antiguo)
+
+| Componente | Modelo |
+|-----------|--------|
+| Portátil | HP 1000 Notebook PC |
+| CPU | AMD A6-5200 APU with Radeon(TM) HD Graphics (Kaveri, **DCE 11**) |
+| Pantalla | LVDS-1 1920×1080 (panel interno) |
+| SO | Batocera 43.1 |
+
+Se conectó con la misma instalación de Batocera que el portátil ASUS (la SD es un clon), y **se
+quedaba congelado al llegar al escritorio**. La causa no era una sola, sino la configuración de
+NVIDIA del otro equipo aplicada a un hardware sin NVIDIA:
+
+1. `custom.sh` desactivaba `20-amdgpu.conf` y `20-radeon.conf` «para que NVIDIA tome el control» →
+   en un equipo **sin** NVIDIA se queda sin ningún driver de GPU.
+2. `99-nvidia.conf` forzaba `2560x1440` en un panel de 1920×1080 → X sin modo válido (el «bucle de
+   sincronización»).
+3. `batocera.conf` traía `__GLX_VENDOR_LIBRARY_NAME=nvidia`, `__NV_PRIME_RENDER_OFFLOAD=1` y
+   `__VK_LAYER_NV_optimus=NVIDIA_only` → EmulationStation se queda sin GLX.
+4. La APU es DCE 11: `amdgpu.dc=0` **no** sirve (no hay motor de display legacy) y dejaría la
+   consola sin pantalla. El parche de esa familia es `amdgpu.gpu_recovery=0`.
+
+Solución: el motor de detección de GPU (`tools/gpu_detect.py`), que decide la configuración de X
+con el hardware real. Ver la sección «Pantalla y GPU» del README.
+
 ---
 
 ### `5cf5842` — feat: group duplicate BIOS entries, accordion on BIOS Faltantes, MD5 validation on upload
