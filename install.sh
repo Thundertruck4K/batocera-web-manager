@@ -503,6 +503,7 @@ write_gpu_block() {
     printf '%s\n' '# Deteccion de GPU: elige la config de X segun el hardware real'
     printf '%s\n' '# (iGPU o dedicada, HDMI conectado, resolucion del EDID).'
     printf '%s\n' "if [ -f \"$GPU_SCRIPT\" ]; then"
+    printf '%s\n' "  mkdir -p \"$BASE_DIR/logs\""
     printf '%s\n' "  $PYTHON \"$GPU_SCRIPT\" --apply >> \"$BASE_DIR/logs/gpu-detect.log\" 2>&1"
     printf '%s\n' "fi"
     printf '%s\n' "$GPU_TAG_END"
