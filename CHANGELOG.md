@@ -6,6 +6,35 @@ y el versionado sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Añadido
+- **Motor de detección de GPU** (`tools/gpu_detect.py`), que el instalador despliega en
+  `/userdata/system/configs/` y que se ejecuta en cada arranque, antes de que arranque el servidor X.
+  Decide la configuración de X con el hardware real de la máquina, en vez de una configuración fija
+  escrita para un solo equipo:
+  - **Elige qué tarjeta pone la pantalla**: la dedicada si tiene una salida conectada; si no, la
+    integrada; si no hay ninguna salida, la dedicada con pantalla virtual (para poder entrar por VNC).
+  - **Resolución correcta**: la saca del EDID de la salida conectada y la deja como modo preferido, en
+    lugar de forzar la resolución de otro equipo.
+  - **Drivers**: deja activo sólo el driver que toca (AMD, Intel o NVIDIA) y desactiva los demás. El
+    cambio es un renombrado, así que se puede deshacer.
+  - **NVIDIA**: si no hay GPU NVIDIA, quita las variables de PRIME de `batocera.conf`
+    (`__GLX_VENDOR_LIBRARY_NAME=nvidia`, `__NV_PRIME_RENDER_OFFLOAD`, `__VK_LAYER_NV_optimus`) y
+    desactiva el servicio `nvidiapatch`. Con esas variables y sin NVIDIA, EmulationStation se queda
+    sin GLX.
+  - **AMD**: aplica `amdgpu.dc=0` en las GPU antiguas (DCE 1.x/2.x), que es donde el "display core"
+    nuevo se cuelga en bucle al arrancar el escritorio. En las DCE 11 (Kaveri, Carrizo, Stoney Ridge)
+    no se aplica: no existe el motor de display antiguo y `dc=0` dejaría la consola sin pantalla.
+- **El `install.sh` escribe el bloque `# [batocera-gpu]` en el `custom.sh`** (idemponente, se
+  reescribe) para que el motor se ejecute en cada arranque.
+
+### Corregido
+- **`custom.sh` ya no desactiva los ficheros de configuración de AMD** («para que NVIDIA tome el
+  control»). En un equipo sin GPU NVIDIA eso dejaba la consola **sin ningún driver de GPU**, con el
+  escritorio congelado al llegar a él.
+- **`99-nvidia.conf` ya no fuerza una resolución fija** (2560×1440) en todas las máquinas. La
+  secciones `Monitor` y `Screen` las genera ahora el motor con la resolución real de la salida
+  conectada; el fichero se queda sólo con el `OutputClass` de NVIDIA.
+
 ## [2.0] - 2026-11-10
 
 ### Añadido

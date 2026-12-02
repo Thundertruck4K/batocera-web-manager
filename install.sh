@@ -54,6 +54,13 @@ GIT_MARKER="# [batocera-git]"
 GIT_TAG_END="# [/batocera-git]"
 TOOLS_MARKER="# [batocera-tools]"
 TOOLS_TAG_END="# [/batocera-tools]"
+GPU_MARKER="# [batocera-gpu]"
+GPU_TAG_END="# [/batocera-gpu]"
+# Motor de deteccion de GPU: decide que tarjeta pone la pantalla segun el
+# hardware real (iGPU o dedicada, si hay HDMI conectado, que resolucion admite
+# el EDID) y aplica el parche que toque a cada familia (NVIDIA / AMD).
+GPU_DIR="${BM_GPU_DIR:-$BASE_DIR/configs}"
+GPU_SCRIPT="$GPU_DIR/gpu_detect.py"
 # Utilidades de conversion que instala el usuario a mano (el rom-converto,
 # por ejemplo). Viven en /userdata/system/bin, que sobrevive a los
 # reinicios, y se enlazan en /usr/bin, que es lo que lleva el PATH.
@@ -482,6 +489,45 @@ write_tools_block() {
   } > "$tmp"
   write_block "$TOOLS_MARKER" "$TOOLS_TAG_END" "$tmp"
   rm -f "$tmp"
+}
+
+# El bloque # [batocera-gpu] se ejecuta en cada arranque, antes de que arranque
+# el servidor X: mira que GPU hay, cual pone la pantalla y deja la
+# configuracion de X y los parametros de kernel que ese hardware necesita.
+# Sin esto, un equipo con una GPU distinta de la de desarrollo se queda sin
+# driver o con una resolucion que su pantalla no tiene.
+write_gpu_block() {
+  local tmp="$SERVICE_SCRIPT.gpublock.$$"
+  {
+    printf '%s\n' "$GPU_MARKER"
+    printf '%s\n' '# Deteccion de GPU: elige la config de X segun el hardware real'
+    printf '%s\n' '# (iGPU o dedicada, HDMI conectado, resolucion del EDID).'
+    printf '%s\n' "if [ -f \"$GPU_SCRIPT\" ]; then"
+    printf '%s\n' "  $PYTHON \"$GPU_SCRIPT\" --apply >> \"$BASE_DIR/logs/gpu-detect.log\" 2>&1"
+    printf '%s\n' "fi"
+    printf '%s\n' "$GPU_TAG_END"
+  } > "$tmp"
+  write_block "$GPU_MARKER" "$GPU_TAG_END" "$tmp"
+  rm -f "$tmp"
+}
+
+# Copia el motor de deteccion a /userdata/system/configs (ruta que sobrevive a
+# los reinicios) y escribe el bloque de arranque.
+install_gpu_detect() {
+  if [ ! -f "$SCRIPT_DIR/tools/gpu_detect.py" ]; then
+    warn "No se encuentra tools/gpu_detect.py"
+    return 0
+  fi
+  mkdir -p "$GPU_DIR"
+  cp "$SCRIPT_DIR/tools/gpu_detect.py" "$GPU_SCRIPT"
+  chmod 755 "$GPU_SCRIPT"
+  ok "Motor de deteccion de GPU en $GPU_SCRIPT"
+  if [ -f "$SERVICE_SCRIPT" ]; then
+    write_gpu_block
+    ok "Bloque $GPU_MARKER escrito en $SERVICE_SCRIPT"
+  else
+    tip "No hay custom.sh todavia: el bloque se escribira al reinstalar."
+  fi
 }
 
 # Enlaza en /usr/bin las utilidades de conversion que haya en
@@ -928,6 +974,10 @@ link_tools_binaries
 if [ -f "$SERVICE_SCRIPT" ]; then
   write_tools_block
 fi
+
+# El motor de deteccion de GPU: se instala siempre (es independiente del
+# manager) y deja el bloque que ajusta la configuracion de X en cada arranque.
+install_gpu_detect
 
 foot "Listo. Abre ${CU}http://BATOCERA:$PORT${C0}${CP}"
 tip "Al abrirlo se comprobarán las BIOS y se bajarán las que falten."
